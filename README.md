@@ -1,40 +1,55 @@
-# Asistente de gimnasio
+# Gym AR Assistant
 
-Asistente para gafas de realidad aumentada pensado para un entrenador personal. El usuario hace una pregunta por voz, el asistente analiza lo que ven las gafas (una foto o un vídeo corto) y responde con la imagen anotada y con voz.
+A voice assistant for augmented reality glasses, designed for a personal trainer at the gym. The user asks a question out loud, the assistant analyses what the glasses see (a photo or a short video) and answers with an annotated image and a spoken reply.
 
-| Funcionalidad | Qué hace | Modelo principal |
+Built as a pair project for the Human-Computer Interaction course at the University of Alicante. The code, examples and spoken answers are in Spanish.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="maquinas/ejemplos/salida/press.jpg" alt="Gym machine detected and classified as chest"></td>
+    <td align="center" width="33%"><img src="tecnica/ejemplos/salida/sentadilla_no_valida/sentadilla_clave.jpg" alt="Squat with the pose skeleton drawn and the knee marked in red"></td>
+    <td align="center" width="33%"><img src="etiquetas/ejemplos/salida/pollo_proteinas.jpg" alt="Nutrition label with the protein value boxed in red"></td>
+  </tr>
+  <tr>
+    <td align="center">"Is this machine for chest?"</td>
+    <td align="center">"How's this squat?"</td>
+    <td align="center">"How much protein does this have?"</td>
+  </tr>
+</table>
+
+| Feature | What it does | Main model |
 |---|---|---|
-| 1. Grupo muscular de una máquina | Dice para qué grupo muscular es la máquina de la foto | Grounding DINO + CLIP |
-| 2. Análisis de la técnica | Dice si una repetición de un ejercicio está bien hecha | MediaPipe Pose Landmarker |
-| 3. Etiquetas nutricionales | Lee un dato de la tabla nutricional de un producto | RapidOCR (PaddleOCR) |
+| 1. Muscle group of a machine | Says which muscle group the machine in the photo trains | Grounding DINO + CLIP |
+| 2. Exercise form check | Says whether one repetition of an exercise is done correctly | MediaPipe Pose Landmarker |
+| 3. Nutrition labels | Reads one value from a product's nutrition table | RapidOCR (PaddleOCR) |
 
-## Parte común: voz
+## Shared part: voice
 
-Las tres funcionalidades comparten la entrada y la salida por voz:
+All three features share the same voice input and output:
 
-- **Voz a texto:** Whisper (`openai/whisper-small`) pasa la pregunta del usuario a texto.
-- **Texto a voz:** MMS-TTS de Meta (`facebook/mms-tts-spa`) convierte la respuesta en audio, con la función `texto_a_voz` del cuaderno.
+- **Speech to text:** Whisper (`openai/whisper-small`) turns the user's question into text.
+- **Text to speech:** Meta's MMS-TTS (`facebook/mms-tts-spa`) turns the answer into audio.
 
-De la pregunta transcrita se sacan los datos que necesita cada funcionalidad (el ejercicio, el grupo muscular o el nutriente) buscando palabras clave.
+Each feature gets the data it needs (the exercise, the muscle group or the nutrient) from the transcribed question by looking for keywords.
 
-## Funcionalidad 1: grupo muscular de una máquina
+## Feature 1: muscle group of a machine
 
-**Ejemplo:** "¿Esta máquina es para pecho?" con una foto de una máquina.
+**Example:** "Is this machine for chest?" with a photo of a machine.
 
-**Qué hace:** dice si la máquina de la foto sirve para espalda, pecho o pierna.
+**What it does:** says whether the machine in the photo is for back, chest or legs.
 
-**Modelos:**
-- **Grounding DINO** (`IDEA-Research/grounding-dino-tiny`): detector de objetos que busca lo que se le describe con texto. Se le pide "gym machine" y devuelve dónde está la máquina.
-- **CLIP** (`openai/clip-vit-base-patch32`): convierte el recorte de la máquina en un vector (embedding) que resume cómo es.
+**Models:**
+- **Grounding DINO** (`IDEA-Research/grounding-dino-tiny`): an object detector that finds whatever you describe in text. It is asked for "gym machine" and returns where the machine is.
+- **CLIP** (`openai/clip-vit-base-patch32`): turns the machine crop into a vector (embedding) that sums up what it looks like.
 
-**Cómo funciona:**
-1. Grounding DINO encuentra la máquina y se recorta.
-2. CLIP calcula el embedding del recorte.
-3. Ese embedding se compara con los de unas fotos de referencia de cada grupo muscular. Las 5 más parecidas votan (k-NN) y gana el grupo con más votos.
+**How it works:**
+1. Grounding DINO finds the machine and crops it.
+2. CLIP computes the embedding of the crop.
+3. That embedding is compared with those of reference photos for each muscle group. The 5 most similar ones vote (k-NN) and the group with the most votes wins.
 
-**Salida:** la foto con la máquina recuadrada y el grupo muscular, y la respuesta por voz.
+**Output:** the photo with the machine boxed and its muscle group, plus the spoken answer.
 
-**Uso:**
+**Usage:**
 
 ```python
 from maquinas import clasificar_maquina
@@ -42,24 +57,24 @@ from maquinas import clasificar_maquina
 grupo, imagen = clasificar_maquina("press.jpeg", "salida/press.jpg")
 ```
 
-Fotos de referencia en `maquinas/referencias/`, sus embeddings en `maquinas/embeddings/` (se calculan con `calcular_embeddings.py`) y ejemplos en `maquinas/ejemplos/`.
+Reference photos in `maquinas/referencias/`, their embeddings in `maquinas/embeddings/` (computed with `calcular_embeddings.py`) and examples in `maquinas/ejemplos/`.
 
-## Funcionalidad 2: análisis de la técnica
+## Feature 2: exercise form check
 
-**Ejemplo:** "¿Qué tal esta sentadilla?" con un vídeo de una repetición.
+**Example:** "How's this squat?" with a video of one repetition.
 
-**Qué hace:** analiza un vídeo corto con una sola repetición de sentadilla, flexión o dominada. Responde si la repetición es válida, qué errores tiene y cuánto se parece a una repetición de referencia bien hecha.
+**What it does:** analyses a short video with a single repetition of a squat, push-up or pull-up. It answers whether the repetition is valid, which mistakes it has and how close it is to a well-done reference repetition.
 
-**Modelo:** MediaPipe Pose Landmarker. Detecta 33 puntos del cuerpo (hombros, codos, caderas, rodillas...) en cada fotograma del vídeo.
+**Model:** MediaPipe Pose Landmarker. It detects 33 body landmarks (shoulders, elbows, hips, knees...) in every frame of the video.
 
-**Cómo funciona:**
-1. Con los puntos del cuerpo se calcula en cada fotograma el ángulo de la articulación principal, que es la rodilla en la sentadilla y el codo en la flexión y la dominada.
-2. Unas reglas sencillas con umbrales detectan los errores. Por ejemplo, en la sentadilla el ángulo de la rodilla tiene que llegar a 90 grados o menos en el punto más bajo. Los errores graves hacen que la repetición no sea válida y los leves se dan como consejo.
-3. La curva del ángulo se compara con la de un vídeo de referencia para dar un porcentaje de parecido.
+**How it works:**
+1. From the body landmarks, the angle of the main joint is computed in every frame: the knee for the squat and the elbow for the push-up and the pull-up.
+2. Simple threshold rules detect mistakes. For example, in a squat the knee angle has to reach 90 degrees or less at the lowest point. Serious mistakes make the repetition invalid and minor ones are given as advice.
+3. The angle curve is compared with the one from a reference video to give a similarity percentage.
 
-**Salida:** la imagen del momento clave con el esqueleto dibujado (las articulaciones con error en rojo), el vídeo anotado, una gráfica que compara las dos curvas y la respuesta por voz.
+**Output:** the key frame with the skeleton drawn (joints with mistakes in red), the annotated video, a chart comparing both curves and the spoken answer.
 
-**Uso:**
+**Usage:**
 
 ```python
 from tecnica import analizar_tecnica
@@ -67,25 +82,25 @@ from tecnica import analizar_tecnica
 texto, resultado = analizar_tecnica("sentadilla.mp4", "¿qué tal esta sentadilla?", "salida_tecnica")
 ```
 
-Ejemplos en `tecnica/ejemplos/` y vídeos de referencia en `tecnica/referencias/`.
+Examples in `tecnica/ejemplos/` and reference videos in `tecnica/referencias/`.
 
-## Funcionalidad 3: etiquetas nutricionales
+## Feature 3: nutrition labels
 
-**Ejemplo:** "¿Cuántas proteínas tiene esto?" con una foto de la tabla nutricional.
+**Example:** "How much protein does this have?" with a photo of the nutrition table.
 
-**Qué hace:** lee en la etiqueta el dato que se pregunta, que puede ser calorías, grasas, grasas saturadas, hidratos, azúcares, fibra, proteínas o sal.
+**What it does:** reads the requested value from the label: calories, fat, saturated fat, carbohydrates, sugars, fibre, protein or salt.
 
-**Modelo:** RapidOCR, una versión ligera de PaddleOCR (reconocimiento de texto en imágenes). Encuentra cada trozo de texto de la foto y lo lee.
+**Model:** RapidOCR, a lightweight version of PaddleOCR (text recognition in images). It finds every piece of text in the photo and reads it.
 
-**Cómo funciona:**
-1. De la pregunta se saca el nutriente con palabras clave.
-2. RapidOCR lee todo el texto de la etiqueta.
-3. Se busca el rótulo del nutriente (por ejemplo, "Proteínas") y se coge el número que tiene a su derecha. Para las calorías se coge el número que va delante de "kcal".
-4. Se limpia el número, porque el OCR a veces lee la "g" de los gramos como un "9". Si no queda un número válido, el asistente pide acercar la cámara.
+**How it works:**
+1. The nutrient is taken from the question with keywords.
+2. RapidOCR reads all the text on the label.
+3. It looks for the nutrient's label (for example, "Proteínas") and takes the number to its right. For calories it takes the number in front of "kcal".
+4. The number is cleaned up, because the OCR sometimes reads the "g" for grams as a "9". If no valid number is left, the assistant asks the user to move the camera closer.
 
-**Salida:** la foto con el rótulo y el valor recuadrados en rojo, y la respuesta por voz, por ejemplo "Tiene 23 gramos de proteínas por cada 100 gramos".
+**Output:** the photo with the label and the value boxed in red, and the spoken answer, for example "It has 23 grams of protein per 100 grams".
 
-**Uso:**
+**Usage:**
 
 ```python
 from etiquetas import crear_lector, leer_etiqueta
@@ -94,4 +109,4 @@ lector = crear_lector()
 texto, imagen = leer_etiqueta("pollo.png", "¿Cuántas proteínas tiene?", "salida/pollo.jpg", lector)
 ```
 
-Ejemplos en `etiquetas/ejemplos/`. En Colab hace falta `pip install rapidocr_onnxruntime`.
+Examples in `etiquetas/ejemplos/`. On Colab you need `pip install rapidocr_onnxruntime`.
