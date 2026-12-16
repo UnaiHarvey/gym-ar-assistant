@@ -97,3 +97,8 @@ texto, imagen = leer_etiqueta("pollo.png", "¿Cuántas proteínas tiene?", "sali
 ```
 
 Examples in `etiquetas/ejemplos/`. On Colab you need `pip install rapidocr_onnxruntime`.
+
+## Contributors
+
+- Raúl Uclés ([@RaulUclesLajara1](https://github.com/RaulUclesLajara1))
+- Unai Harvey ([@UnaiHarvey](https://github.com/UnaiHarvey))
