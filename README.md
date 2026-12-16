@@ -4,19 +4,6 @@ A voice assistant for augmented reality glasses, designed for a personal trainer
 
 Built as a pair project for the Human-Computer Interaction course at the University of Alicante. The code, examples and spoken answers are in Spanish.
 
-<table>
-  <tr>
-    <td align="center" width="33%"><img src="maquinas/ejemplos/salida/press.jpg" alt="Gym machine detected and classified as chest"></td>
-    <td align="center" width="33%"><img src="tecnica/ejemplos/salida/sentadilla_no_valida/sentadilla_clave.jpg" alt="Squat with the pose skeleton drawn and the knee marked in red"></td>
-    <td align="center" width="33%"><img src="etiquetas/ejemplos/salida/pollo_proteinas.jpg" alt="Nutrition label with the protein value boxed in red"></td>
-  </tr>
-  <tr>
-    <td align="center">"Is this machine for chest?"</td>
-    <td align="center">"How's this squat?"</td>
-    <td align="center">"How much protein does this have?"</td>
-  </tr>
-</table>
-
 | Feature | What it does | Main model |
 |---|---|---|
 | 1. Muscle group of a machine | Says which muscle group the machine in the photo trains | Grounding DINO + CLIP |
